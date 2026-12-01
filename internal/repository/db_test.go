@@ -62,6 +62,7 @@ func TestInitDBSyncsCatalogWithoutResettingRatings(t *testing.T) {
 	updated := original
 	updated.Title = "새 이름"
 	updated.Addr = "새 주소"
+	updated.Food = "카페"
 	updated.URL = "https://place.map.kakao.com/100"
 	added := model.Restaurant{Title: "새 식당", Addr: "추가 주소", Food: "카페", X: 126.94, Y: 37.39, URL: "https://place.map.kakao.com/200"}
 	writeCatalog([]model.Restaurant{updated, added})
@@ -81,8 +82,12 @@ func TestInitDBSyncsCatalogWithoutResettingRatings(t *testing.T) {
 	if len(restaurants) != 2 {
 		t.Fatalf("restaurants=%d, want 2", len(restaurants))
 	}
-	if restaurants[0].ID != existing.ID || restaurants[0].Title != "새 이름" || restaurants[0].AvgRating != 4 || restaurants[0].RatingCount != 1 {
+	if restaurants[0].ID != existing.ID || restaurants[0].Title != "새 이름" || restaurants[0].Food != "카페" || restaurants[0].AvgRating != 4 || restaurants[0].RatingCount != 1 {
 		t.Fatalf("existing restaurant lost identity, details, or ratings: %+v", restaurants[0])
+	}
+	filtered, err := NewRestaurantRepository(db).FindAll("카페", updated.Title)
+	if err != nil || len(filtered) != 1 || filtered[0].ID != existing.ID {
+		t.Fatalf("카페 filter did not find the reclassified restaurant: %+v, err=%v", filtered, err)
 	}
 	var ratings int64
 	if err := db.Model(&model.Rating{}).Where("restaurant_id = ?", existing.ID).Count(&ratings).Error; err != nil {

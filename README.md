@@ -22,6 +22,17 @@
 
 ---
 
+## 식당 정보를 갱신할 때 별점을 보존하는 방법
+
+[서비스 열기](https://skueat.fly.dev/) · 2026년 12월 14일 기준 식당 **230곳**, 등록된 별점 **6건**
+
+카카오 장소 URL의 숫자 ID로 기존 식당을 찾아 상호·주소·좌표·분류를 갱신합니다. 별점은 내부 식당 ID에 연결돼 있어 상호가 바뀌어도 이어집니다. Go의 `map`으로 기존 장소를 색인하고, 입력 목록의 장소 ID가 중복되면 트랜잭션을 취소합니다. [동기화 코드](https://github.com/skucoc26-eng/skueat/blob/3bd729389095f84ff8563193d3aba14043dac6f0/internal/repository/db.go#L53-L138)
+
+| 검증한 상황 | 테스트에서 확인한 결과 |
+| --- | --- |
+| 같은 장소의 상호와 분류를 변경한 뒤 DB를 다시 열기 | 새 이름과 분류로 검색해도 같은 내부 ID가 나왔고, 기존 별점 4.0점과 평가 1건이 유지됐습니다. [카탈로그 테스트](https://github.com/skucoc26-eng/skueat/blob/3bd729389095f84ff8563193d3aba14043dac6f0/internal/repository/db_test.go#L35-L107) |
+| 12개 고루틴에서 조회 이벤트를 동시에 저장하기 | SQLite 연결을 하나로 제한하고 시작 채널을 닫아 고루틴을 함께 실행했습니다. `sync.WaitGroup`으로 기다린 뒤 이벤트 12건의 저장을 확인했습니다. [DB 연결 설정](https://github.com/skucoc26-eng/skueat/blob/3bd729389095f84ff8563193d3aba14043dac6f0/internal/repository/db.go#L26-L35) · [동시 쓰기 테스트](https://github.com/skucoc26-eng/skueat/blob/3bd729389095f84ff8563193d3aba14043dac6f0/internal/service/management_service_test.go#L167-L200) |
+
 ## ✨ 주요 기능
 
 ### 🗺️ 인터랙티브 맛집 지도 & 리스트

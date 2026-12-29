@@ -1,0 +1,10 @@
+**/.env
+.git
+**/.env.*
+**/*.db
+**/*.db-*
+**/*.sqlite*
+**/logs
+**/*.test.cjs
+**/*.exe
+**/*credentials*.json

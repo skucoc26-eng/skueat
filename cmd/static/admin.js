@@ -116,8 +116,8 @@ async function loadUsers() {
     data.items.forEach(user => {
         const card = element('article', undefined, 'review');
         card.append(element('h3', `#${user.id} · ${user.nickname}`),
-            element('p', `${user.role === 'operator' ? '운영자' : '일반 사용자'} · 리뷰 ${number(user.review_count)}개`, 'note'),
-            element('p', `최초 로그인: ${new Date(user.first_login_at).toLocaleString('ko-KR')} · 최근 로그인: ${new Date(user.last_login_at).toLocaleString('ko-KR')}`, 'note'));
+            element('p', `${user.role === 'operator' ? '운영자' : '일반 사용자'} · ${user.login_method === 'email' ? '이메일' : '카카오'} · 리뷰 ${number(user.review_count)}개`, 'note'),
+            element('p', `가입: ${new Date(user.first_login_at).toLocaleString('ko-KR')} · 최근 로그인: ${user.last_login_at?.startsWith('0001-') ? '로그인 전' : new Date(user.last_login_at).toLocaleString('ko-KR')}`, 'note'));
         const nextRole = user.role === 'operator' ? 'user' : 'operator';
         const action = nextRole === 'operator' ? '운영자 지정' : '운영자 권한 회수';
         const button = element('button', action); button.type = 'button';

@@ -29,10 +29,21 @@ func (r *restaurantRepository) FindAll(category, search string) ([]model.Restaur
 	query := r.db.Model(&model.Restaurant{})
 
 	if category != "" && category != "all" {
-		query = query.Where("food LIKE ?", "%"+category+"%")
+		// Accept the previous filter names, including requests from cached pages.
+		legacy := category
+		switch category {
+		case "고기", "고기·구이":
+			category, legacy = "고기·구이", "고기"
+		case "국수", "면요리":
+			category, legacy = "면요리", "국수"
+		case "카페", "카페·디저트":
+			category, legacy = "카페·디저트", "카페"
+		}
+		query = query.Where("food IN (?, ?) OR EXISTS (SELECT 1 FROM json_each(restaurants.tags) WHERE value = ?)", category, legacy, category)
 	}
 	if search != "" {
-		query = query.Where("title LIKE ? OR addr LIKE ? OR food LIKE ?", "%"+search+"%", "%"+search+"%", "%"+search+"%")
+		keyword := "%" + search + "%"
+		query = query.Where("title LIKE ? OR addr LIKE ? OR food LIKE ? OR EXISTS (SELECT 1 FROM json_each(restaurants.tags) WHERE value LIKE ?)", keyword, keyword, keyword, keyword)
 	}
 
 	if err := query.Find(&list).Error; err != nil {
@@ -42,11 +53,7 @@ func (r *restaurantRepository) FindAll(category, search string) ([]model.Restaur
 }
 
 func (r *restaurantRepository) FindByID(id uint) (*model.Restaurant, error) {
-	var res model.Restaurant
-	if err := r.db.First(&res, id).Error; err != nil {
-		return nil, err
-	}
-	return &res, nil
+	return r.FindByIDWithTx(nil, id)
 }
 
 func (r *restaurantRepository) FindByIDWithTx(tx *gorm.DB, id uint) (*model.Restaurant, error) {
@@ -74,7 +81,7 @@ func (r *restaurantRepository) UpdateStatsWithTx(tx *gorm.DB, id uint, avgRating
 	if tx != nil {
 		db = tx
 	}
-	return db.Model(&model.Restaurant{}).Where("id = ?", id).Updates(map[string]interface{}{
+	return db.Model(&model.Restaurant{}).Where("id = ?", id).Updates(map[string]any{
 		"AvgRating":   avgRating,
 		"RatingCount": count,
 	}).Error

@@ -1,5 +1,5 @@
 # Stage 1: Build the Go binary
-FROM golang:1.24-alpine AS builder
+FROM golang:1.26.12-alpine AS builder
 
 ENV CGO_ENABLED=0
 
@@ -28,7 +28,7 @@ COPY --from=builder /app/server .
 # Copy static HTML and assets from the cmd directory
 COPY cmd/index.html .
 COPY cmd/static/ ./static/
-COPY cmd/restaurants.json . 
+COPY cmd/restaurants.json .
 
 # Create data directory for SQLite persistent storage
 RUN mkdir -p /app/data
@@ -37,6 +37,7 @@ RUN mkdir -p /app/data
 EXPOSE 8080
 
 # Set env variables
+ENV GIN_MODE=release
 ENV APP_PORT=8080
 ENV APP_HOST=0.0.0.0
 ENV DATABASE_PATH=/app/data/restaurants.db

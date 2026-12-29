@@ -22,7 +22,7 @@ func TestAdminMigrationSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var restaurantsBefore, ratingsBefore []map[string]interface{}
+	var restaurantsBefore, ratingsBefore []map[string]any
 	if err := before.Table("restaurants").Order("id").Find(&restaurantsBefore).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -33,13 +33,13 @@ func TestAdminMigrationSnapshot(t *testing.T) {
 	if err := sqlBefore.Close(); err != nil {
 		t.Fatal(err)
 	}
-	after, err := InitDB(path)
+	after, err := InitDB(path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	sqlAfter, _ := after.DB()
 	defer sqlAfter.Close()
-	var restaurantsAfter, ratingsAfter []map[string]interface{}
+	var restaurantsAfter, ratingsAfter []map[string]any
 	if err := after.Table("restaurants").Order("id").Find(&restaurantsAfter).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestAdminMigrationSnapshot(t *testing.T) {
 			}
 		}
 	}
-	for _, table := range []interface{}{&model.AdminSession{}, &model.UsageEvent{}, &model.ReviewModeration{}, &model.User{}, &model.UserRoleChange{}} {
+	for _, table := range []any{&model.AdminSession{}, &model.UsageEvent{}, &model.ReviewModeration{}, &model.User{}, &model.UserRoleChange{}} {
 		if !after.Migrator().HasTable(table) {
 			t.Fatal("management table missing")
 		}

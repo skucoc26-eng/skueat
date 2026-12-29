@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -23,12 +24,12 @@ func (s *stubAuthService) GetAuthURL(state string) string {
 	return "https://example.test/oauth?state=" + url.QueryEscape(state)
 }
 
-func (s *stubAuthService) GetToken(string) (*model.KakaoTokenResponse, error) {
+func (s *stubAuthService) GetToken(context.Context, string) (*model.KakaoTokenResponse, error) {
 	s.tokenCalls++
 	return &model.KakaoTokenResponse{AccessToken: "test-token"}, nil
 }
 
-func (s *stubAuthService) GetUserInfo(string) (*model.KakaoUserResponse, error) {
+func (s *stubAuthService) GetUserInfo(context.Context, string) (*model.KakaoUserResponse, error) {
 	res := &model.KakaoUserResponse{ID: 123}
 	res.Properties.Nickname = "테스터"
 	return res, nil
@@ -44,8 +45,8 @@ func TestKakaoOAuthState(t *testing.T) {
 	router.GET("/login/kakao", h.LoginKakao)
 	router.GET("/auth/kakao/callback", h.AuthKakaoCallback)
 	router.GET("/me", func(c *gin.Context) {
-		name, id, ok := getValidUser(sessions.Default(c))
-		if !ok || name != "테스터" || id != 123 {
+		user := sessionUser(c, h.users)
+		if user.ID == 0 || user.Nickname != "테스터" || user.KakaoUserID != 123 {
 			c.Status(http.StatusUnauthorized)
 			return
 		}

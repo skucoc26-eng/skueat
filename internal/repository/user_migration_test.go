@@ -35,7 +35,7 @@ func TestUserMigrationPreservesOwnerSessionsAndExistingData(t *testing.T) {
 	}
 	old, _ := db.DB()
 	old.Close()
-	db, err = InitDB(path)
+	db, err = InitDB(path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestUserMigrationPreservesOwnerSessionsAndExistingData(t *testing.T) {
 	if err := db.First(&current).Error; err != nil || current.ID != restaurant.ID || current.RatingCount != 1 || current.AvgRating != 3 {
 		t.Fatal("legacy restaurant changed")
 	}
-	for _, table := range []interface{}{&model.User{}, &model.UserRoleChange{}} {
+	for _, table := range []any{&model.User{}, &model.UserRoleChange{}} {
 		if !db.Migrator().HasTable(table) {
 			t.Fatal("user table missing")
 		}
@@ -62,5 +62,45 @@ func TestUserMigrationPreservesOwnerSessionsAndExistingData(t *testing.T) {
 	db.Model(&model.User{}).Count(&count)
 	if count != 0 {
 		t.Fatal("legacy login dates were invented")
+	}
+}
+
+func TestEmailAccountMigrationPreservesExistingKakaoMember(t *testing.T) {
+	t.Chdir("../../cmd")
+	path := filepath.Join(t.TempDir(), "legacy-members.db")
+	db, err := gorm.Open(sqlite.Open(path), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		"CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, kakao_user_id INTEGER NOT NULL, nickname TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'user', created_at DATETIME, last_login_at DATETIME)",
+		"CREATE UNIQUE INDEX idx_users_kakao_user_id ON users(kakao_user_id)",
+		"INSERT INTO users (id, kakao_user_id, nickname, role) VALUES (7, 1234, 'legacy', 'operator')",
+	} {
+		if err := db.Exec(stmt).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	before, _ := db.DB()
+	before.Close()
+	db, err = InitDB(path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, _ := db.DB()
+	defer after.Close()
+	var prior model.User
+	if err := db.First(&prior, 7).Error; err != nil || prior.Role != "operator" || prior.KakaoUserID != 1234 {
+		t.Fatalf("legacy account changed: %+v, %v", prior, err)
+	}
+	for _, nickname := range []string{"신규 이메일 1", "신규 이메일 2"} {
+		user := model.User{Nickname: nickname}
+		if err := db.Create(&user).Error; err != nil {
+			t.Fatalf("existing DB cannot accept email account: %v", err)
+		}
+	}
+	var count int64
+	if err := db.Model(&model.User{}).Where("kakao_user_id IS NULL").Count(&count).Error; err != nil || count != 2 {
+		t.Fatalf("nullable Kakao IDs: %d %v", count, err)
 	}
 }

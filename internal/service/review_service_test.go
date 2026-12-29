@@ -159,7 +159,7 @@ func TestAddReview_Transactional(t *testing.T) {
 	}
 
 	// 3. GetReviews 호출 시 ReviewResponse DTO에 개인정보가 차단되고 AuthorName이 익명인지 검증
-	reviews, err := svc.GetReviews(testRes.ID)
+	reviews, _, err := svc.GetReviews(testRes.ID, 0)
 	if err != nil {
 		t.Fatalf("GetReviews failed: %v", err)
 	}
@@ -182,7 +182,7 @@ func TestAddReview_Transactional(t *testing.T) {
 	}
 }
 
-func TestAddReviewUsesKakaoIDInsteadOfNickname(t *testing.T) {
+func TestAddReviewDistinguishesAccountsAndIgnoresDuplicates(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
@@ -202,15 +202,26 @@ func TestAddReviewUsesKakaoIDInsteadOfNickname(t *testing.T) {
 	if _, _, err := svc.AddReview(req, 222, "같은 닉네임"); err != nil {
 		t.Fatal(err)
 	}
+	req.Score = 2
+	if _, _, err := svc.AddEmailReview(req, 111, "같은 닉네임"); err != nil {
+		t.Fatal(err)
+	}
+	req.Score = 1
 	if _, _, err := svc.AddReview(req, 111, "다른 닉네임"); !errors.Is(err, ErrAlreadyReviewed) {
 		t.Fatalf("duplicate account error=%v, want ErrAlreadyReviewed", err)
+	}
+	if _, _, err := svc.AddEmailReview(req, 111, "다른 닉네임"); !errors.Is(err, ErrAlreadyReviewed) {
+		t.Fatalf("duplicate email account error=%v, want ErrAlreadyReviewed", err)
 	}
 	var count int64
 	if err := db.Model(&model.Rating{}).Count(&count).Error; err != nil {
 		t.Fatal(err)
 	}
-	if count != 2 {
-		t.Fatalf("ratings=%d, want 2", count)
+	if err := db.First(&restaurant, restaurant.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if count != 3 || restaurant.RatingCount != 3 || restaurant.AvgRating != 4 {
+		t.Fatalf("ratings=%d, count=%d, avg=%v, want 3, 3, 4", count, restaurant.RatingCount, restaurant.AvgRating)
 	}
 }
 

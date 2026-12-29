@@ -1,10 +1,12 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"restaurant-api/internal/config"
@@ -14,19 +16,21 @@ import (
 // AuthService 카카오 소셜 인증 비즈니스 로직 인터페이스
 type AuthService interface {
 	GetAuthURL(state string) string
-	GetToken(code string) (*model.KakaoTokenResponse, error)
-	GetUserInfo(token string) (*model.KakaoUserResponse, error)
+	GetToken(ctx context.Context, code string) (*model.KakaoTokenResponse, error)
+	GetUserInfo(ctx context.Context, token string) (*model.KakaoUserResponse, error)
 }
 
 type authService struct {
-	cfg        *config.Config
+	clientID   string
+	callback   string
 	httpClient *http.Client
 }
 
 // NewAuthService AuthService 구현체 생성
 func NewAuthService(cfg *config.Config) AuthService {
 	return &authService{
-		cfg: cfg,
+		clientID: cfg.RestAPIKey,
+		callback: cfg.AppDomain + "/auth/kakao/callback",
 		httpClient: &http.Client{
 			Timeout: 10 * time.Second,
 		},
@@ -34,62 +38,62 @@ func NewAuthService(cfg *config.Config) AuthService {
 }
 
 func (s *authService) GetAuthURL(state string) string {
-	redirectURI := s.cfg.AppDomain + "/auth/kakao/callback"
-	authURL := fmt.Sprintf(
-		"https://kauth.kakao.com/oauth/authorize?client_id=%s&redirect_uri=%s&response_type=code",
-		s.cfg.RestAPIKey,
-		url.QueryEscape(redirectURI),
-	)
-	if state != "" {
-		authURL += "&state=" + url.QueryEscape(state)
+	params := url.Values{
+		"client_id":     {s.clientID},
+		"redirect_uri":  {s.callback},
+		"response_type": {"code"},
 	}
-	return authURL
+	if state != "" {
+		params.Set("state", state)
+	}
+	return "https://kauth.kakao.com/oauth/authorize?" + params.Encode()
 }
 
-func (s *authService) GetToken(code string) (*model.KakaoTokenResponse, error) {
-	params := url.Values{}
-	params.Add("grant_type", "authorization_code")
-	params.Add("client_id", s.cfg.RestAPIKey)
-	params.Add("redirect_uri", s.cfg.AppDomain+"/auth/kakao/callback")
-	params.Add("code", code)
-
-	resp, err := s.httpClient.PostForm("https://kauth.kakao.com/oauth/token", params)
+func (s *authService) GetToken(ctx context.Context, code string) (*model.KakaoTokenResponse, error) {
+	params := url.Values{
+		"grant_type":   {"authorization_code"},
+		"client_id":    {s.clientID},
+		"redirect_uri": {s.callback},
+		"code":         {code},
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://kauth.kakao.com/oauth/token", strings.NewReader(params.Encode()))
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("kakao token request returned status: %d", resp.StatusCode)
-	}
-
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	var tokenRes model.KakaoTokenResponse
-	if err := json.NewDecoder(resp.Body).Decode(&tokenRes); err != nil {
+	if err := s.doJSON(req, &tokenRes); err != nil {
 		return nil, err
+	}
+	if tokenRes.AccessToken == "" {
+		return nil, fmt.Errorf("missing Kakao access token")
 	}
 	return &tokenRes, nil
 }
 
-func (s *authService) GetUserInfo(token string) (*model.KakaoUserResponse, error) {
-	req, err := http.NewRequest("GET", "https://kapi.kakao.com/v2/user/me", nil)
+func (s *authService) GetUserInfo(ctx context.Context, token string) (*model.KakaoUserResponse, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://kapi.kakao.com/v2/user/me", nil)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Add("Authorization", "Bearer "+token)
+	req.Header.Set("Authorization", "Bearer "+token)
+	var userRes model.KakaoUserResponse
+	if err := s.doJSON(req, &userRes); err != nil {
+		return nil, err
+	}
+	return &userRes, nil
+}
 
+func (s *authService) doJSON(req *http.Request, out any) error {
 	resp, err := s.httpClient.Do(req)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("kakao user info request returned status: %d", resp.StatusCode)
+		return fmt.Errorf("kakao %s returned status %d", req.URL.Path, resp.StatusCode)
 	}
 
-	var userRes model.KakaoUserResponse
-	if err := json.NewDecoder(resp.Body).Decode(&userRes); err != nil {
-		return nil, err
-	}
-	return &userRes, nil
+	return json.NewDecoder(resp.Body).Decode(out)
 }

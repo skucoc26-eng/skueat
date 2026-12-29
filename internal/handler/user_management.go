@@ -3,11 +3,9 @@ package handler
 import (
 	"net/http"
 	"strconv"
-	"time"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
-	"restaurant-api/internal/model"
 	"restaurant-api/internal/service"
 )
 
@@ -15,16 +13,8 @@ func (h *AdminHandler) access(c *gin.Context) (string, bool) {
 	if h.authenticated(c) {
 		return h.username(), true
 	}
-	_, kakaoID, valid := getValidUser(sessions.Default(c))
-	token, _ := sessions.Default(c).Get("userToken").(string)
-	if !valid || token == "" {
-		return "", false
-	}
-	var user model.User
-	err := h.db.Model(&model.User{}).Select("users.id").
-		Joins("JOIN admin_sessions ON admin_sessions.user_id = users.id").
-		Where("users.kakao_user_id = ? AND users.role = ? AND admin_sessions.token = ? AND admin_sessions.expires_at > ?", kakaoID, "operator", token, time.Now().UTC()).Scan(&user).Error
-	if err != nil || user.ID == 0 {
+	user := sessionUser(c, h.svc)
+	if user.ID == 0 || user.Role != "operator" {
 		return "", false
 	}
 	return "operator:" + strconv.FormatUint(uint64(user.ID), 10), false
@@ -32,7 +22,7 @@ func (h *AdminHandler) access(c *gin.Context) (string, bool) {
 
 func (h *AdminHandler) denyAccess(c *gin.Context) {
 	status := http.StatusUnauthorized
-	if _, _, valid := getValidUser(sessions.Default(c)); valid {
+	if token, _ := sessions.Default(c).Get("userToken").(string); token != "" {
 		status = http.StatusForbidden
 	}
 	c.AbortWithStatusJSON(status, gin.H{"error": "이 기능을 사용할 권한이 없습니다."})

@@ -8,10 +8,7 @@ import (
 	_ "embed"
 	"encoding/hex"
 	"errors"
-	"net"
 	"net/http"
-	"net/url"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -100,18 +97,10 @@ func (h *AdminHandler) requireAdmin(c *gin.Context) {
 	c.Set("manager", actor)
 	c.Next()
 }
-func (h *AdminHandler) sameOrigin(c *gin.Context) bool {
-	u, err := url.Parse(c.GetHeader("Origin"))
-	if err != nil || u.Host == "" || u.User != nil {
-		return false
-	}
-	expected, err := url.Parse(h.cfg.AppDomain)
-	return err == nil && u.Scheme == expected.Scheme && u.Host == expected.Host
-}
 func (h *AdminHandler) csrf(c *gin.Context) {
 	expected, _ := sessions.Default(c).Get("adminCSRF").(string)
 	provided := c.GetHeader("X-CSRF-Token")
-	if !h.sameOrigin(c) || expected == "" || !hmac.Equal([]byte(expected), []byte(provided)) {
+	if !sameOrigin(c, h.cfg.AppDomain) || expected == "" || !hmac.Equal([]byte(expected), []byte(provided)) {
 		c.AbortWithStatusJSON(403, gin.H{"error": "요청을 확인할 수 없습니다. 새로고침 후 다시 시도해 주세요."})
 		return
 	}
@@ -167,34 +156,12 @@ func (h *AdminHandler) Session(c *gin.Context) {
 		}
 	}
 	actor, owner := h.access(c)
-	_, _, loggedIn := getValidUser(s)
+	loggedIn := sessionUser(c, h.svc).ID != 0
 	c.JSON(200, gin.H{"enabled": h.enabled(), "authenticated": actor != "", "owner": owner, "logged_in": loggedIn, "csrf": csrf})
 }
 func (h *AdminHandler) Login(c *gin.Context) {
 	if !h.enabled() {
 		c.JSON(503, gin.H{"error": "관리자 계정이 아직 설정되지 않았습니다."})
-		return
-	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	now := h.now()
-	for ip, attempt := range h.attempts {
-		if now.Sub(attempt.since) >= time.Minute {
-			delete(h.attempts, ip)
-		}
-	}
-	ip := c.RemoteIP()
-	// Only Fly Proxy supplies a trusted client header; ignore forwarding headers off Fly.
-	if os.Getenv("FLY_APP_NAME") != "" {
-		if client := net.ParseIP(c.GetHeader("Fly-Client-IP")); client != nil {
-			ip = client.String()
-		}
-	}
-	attempt, known := h.attempts[ip]
-	// shortcut: limits are local to one server; share them before adding instances.
-	if attempt.count >= 10 || (!known && len(h.attempts) >= 1024) {
-		c.Header("Retry-After", "60")
-		c.JSON(429, gin.H{"error": "로그인 시도가 많습니다. 1분 뒤 다시 시도해 주세요."})
 		return
 	}
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 2048)
@@ -205,6 +172,22 @@ func (h *AdminHandler) Login(c *gin.Context) {
 	}
 	if c.ShouldBindJSON(&input) != nil || len(input.Password) > 72 {
 		c.JSON(400, gin.H{"error": "입력값을 확인해 주세요."})
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	now := h.now()
+	for ip, attempt := range h.attempts {
+		if now.Sub(attempt.since) >= time.Minute {
+			delete(h.attempts, ip)
+		}
+	}
+	ip := clientIP(c)
+	attempt, known := h.attempts[ip]
+	// shortcut: limits are local to one server; share them before adding instances.
+	if attempt.count >= 10 || (!known && len(h.attempts) >= 1024) {
+		c.Header("Retry-After", "60")
+		c.JSON(429, gin.H{"error": "로그인 시도가 많습니다. 1분 뒤 다시 시도해 주세요."})
 		return
 	}
 	validPassword := bcrypt.CompareHashAndPassword([]byte(h.cfg.AdminPasswordHash), []byte(input.Password)) == nil
@@ -268,30 +251,13 @@ func (h *AdminHandler) Login(c *gin.Context) {
 	}
 	c.JSON(200, gin.H{"csrf": s.Get("adminCSRF")})
 }
-func (h *AdminHandler) revokeSession(c *gin.Context) error {
-	tokens := []string{}
-	for _, key := range []string{"adminToken", "userToken"} {
-		if token, ok := sessions.Default(c).Get(key).(string); ok && token != "" {
-			tokens = append(tokens, token)
-		}
-	}
-	if len(tokens) == 0 {
-		return nil
-	}
-	return h.db.Where("token IN ?", tokens).Delete(&model.AdminSession{}).Error
-}
 func (h *AdminHandler) Logout(c *gin.Context) {
-	if err := h.revokeSession(c); err != nil {
+	s := sessions.Default(c)
+	if err := h.svc.RevokeSessions(c.Request.Context(), sessionTokens(s)); err != nil {
 		c.Status(500)
 		return
 	}
-	s := sessions.Default(c)
-	s.Delete("adminToken")
-	s.Delete("adminUntil")
-	s.Delete("adminVersion")
-	for _, key := range []string{"userName", "kakaoUserID", "loginTime", "userToken"} {
-		s.Delete(key)
-	}
+	s.Clear()
 	s.Set("adminCSRF", randomToken())
 	if s.Save() != nil {
 		c.Status(500)
@@ -385,7 +351,7 @@ func (h *AdminHandler) visitor(c *gin.Context) string {
 	return signature
 }
 func (h *AdminHandler) Event(c *gin.Context) {
-	if !h.sameOrigin(c) {
+	if !sameOrigin(c, h.cfg.AppDomain) {
 		c.Status(403)
 		return
 	}

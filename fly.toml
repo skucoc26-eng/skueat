@@ -6,10 +6,6 @@
 app = 'skueat'
 primary_region = 'nrt'
 
-[build]
-  [build.args]
-    GO_VERSION = '1.24.1'
-
 [env]
   PORT = '8080'
 

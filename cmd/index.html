@@ -6,11 +6,11 @@
     <title>skueat</title>
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
     
-    <link rel="stylesheet" href="/static/style.css?v=4">
+    <link rel="stylesheet" href="/static/style.css?v=8">
     
     <script type="text/javascript" src="https://dapi.kakao.com/v2/maps/sdk.js?appkey={{.ApiKey}}&libraries=services"></script>
 </head>
-<body>
+<body data-logged-in="{{.IsLoggedIn}}" data-review-limit="{{.ReviewCommentLimit}}">
 
 <div class="app-container">
     <header class="header">
@@ -26,9 +26,10 @@
                     {{if .IsLoggedIn}}
                     <div class="user-info">
                         <span>👋 {{.UserName}}님</span>
-                        <a href="/logout" class="logout-link">로그아웃</a>
+                        <form action="/logout" method="post"><button type="submit" class="logout-link">로그아웃</button></form>
                     </div>
                     {{else}}
+                    <a href="/account" class="logout-link">이메일 로그인</a>
                     <a href="/login/kakao" class="kakao-login-btn">
                         💬 카카오 로그인
                     </a>
@@ -37,8 +38,8 @@
             </div>
         </div>
         
-        <form class="search-row" id="search-form" action="javascript:void(0);">
-            <input type="search" id="search-input" placeholder="맛집 또는 메뉴 검색" autocomplete="off" enterkeyhint="search">
+        <form class="search-row" id="search-form" role="search">
+            <input type="search" id="search-input" aria-label="맛집 또는 메뉴 검색" placeholder="맛집 또는 메뉴 검색" autocomplete="off" enterkeyhint="search">
             <button type="submit" class="btn-search" id="btn-search" title="검색">🔍</button>
             <button type="button" class="btn-gps" id="btn-gps" title="내 위치 찾기">📍</button>
             <button type="button" class="btn-random" id="btn-random" title="랜덤 추천">🎲</button>
@@ -52,9 +53,11 @@
             <button class="cat-btn" data-category="양식">🍝 양식</button>
             <button class="cat-btn" data-category="치킨">🍗 치킨</button>
             <button class="cat-btn" data-category="분식">🍢 분식</button>
-            <button class="cat-btn" data-category="고기">🥩 고기</button>
-            <button class="cat-btn" data-category="국수">🍜 국수</button>
-            <button class="cat-btn" data-category="카페">☕ 카페</button>
+            <button class="cat-btn" data-category="고기·구이">🥩 고기·구이</button>
+            <button class="cat-btn" data-category="면요리">🍜 면요리</button>
+            <button class="cat-btn" data-category="패스트푸드">🍔 패스트푸드</button>
+            <button class="cat-btn" data-category="해산물">🦀 해산물</button>
+            <button class="cat-btn" data-category="카페·디저트">☕ 카페·디저트</button>
             <button class="cat-btn" data-category="술집">🍺 술집</button>
         </nav>
     </header>
@@ -64,7 +67,7 @@
             <div class="sheet-handle" id="sheet-handle">
                 <span></span>
             </div>
-            <div class="list-info" id="list-count">로딩 중...</div>
+            <div class="list-info" id="list-count" role="status">로딩 중...</div>
             <div id="res-list"></div>
         </aside>
         
@@ -81,7 +84,7 @@
         <div class="roulette-options">
             <label class="roulette-chk-label">
                 <input type="checkbox" id="chk-roulette-exclude-cafe" checked>
-                ☕ 카페 제외
+                ☕ 카페·디저트 제외
             </label>
             <label class="roulette-chk-label">
                 <input type="checkbox" id="chk-roulette-exclude-pub" checked>
@@ -138,12 +141,8 @@
     </div>
 </div>
 
-<script>
-    const IS_LOGGED_IN = "{{if .IsLoggedIn}}true{{else}}false{{end}}" === "true";
-</script>
-
 <script src="/static/analytics.js?v=1"></script>
-<script src="/static/app.js?v=5"></script>
+<script type="module" src="/static/app.js?v=8"></script>
 
 </body>
 </html>

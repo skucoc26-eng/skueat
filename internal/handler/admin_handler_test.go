@@ -17,6 +17,8 @@ import (
 	"gorm.io/gorm"
 	"restaurant-api/internal/config"
 	"restaurant-api/internal/model"
+	"restaurant-api/internal/repository"
+	"restaurant-api/internal/service"
 )
 
 type adminFixture struct {
@@ -51,7 +53,7 @@ func newAdminFixture(t *testing.T) *adminFixture {
 	cfg := &config.Config{SessionSecret: "test-secret", AppDomain: "http://example.test", AdminUsername: "owner", AdminPasswordHash: string(hash), AdminTOTPSecret: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"}
 	r := gin.New()
 	t.Chdir("../../cmd")
-	h := NewHandler(cfg, NewPageHandler(cfg), NewRestaurantHandler(nil), NewReviewHandler(nil), NewAuthHandler(&stubAuthService{}, db))
+	h := NewHandler(cfg, NewPageHandler(cfg), NewRestaurantHandler(nil), NewReviewHandler(service.NewReviewService(db, repository.NewRestaurantRepository(db), repository.NewReviewRepository(db))), NewAuthHandler(&stubAuthService{}, db))
 	h.Admin = NewAdminHandler(cfg, db)
 	h.SetupRouter(r)
 	r.GET("/expire-test", func(c *gin.Context) {
@@ -126,7 +128,7 @@ func TestPublicLogoutRevokesAdminSession(t *testing.T) {
 	f := newAdminFixture(t)
 	f.login(t)
 	copiedCookies := append([]*http.Cookie(nil), f.cookies...)
-	if w := f.request("GET", "/logout", "", ""); w.Code != 302 || w.Header().Get("Location") != "/" {
+	if w := f.request("POST", "/logout", "", f.cfg.AppDomain); w.Code != 302 || w.Header().Get("Location") != "/" {
 		t.Fatalf("logout=%d %s", w.Code, w.Body.String())
 	}
 	f.cookies = copiedCookies
@@ -150,7 +152,7 @@ func TestPublicLogoutDoesNotReportSuccessWhenRevocationFails(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if w := f.request("GET", "/logout", "", ""); w.Code != 500 || w.Header().Get("Location") != "" {
+	if w := f.request("POST", "/logout", "", f.cfg.AppDomain); w.Code != 500 || w.Header().Get("Location") != "" {
 		t.Fatalf("failed revocation reported success: %d", w.Code)
 	}
 }
@@ -355,38 +357,39 @@ func TestAnonymousAnalyticsAndAdminExclusion(t *testing.T) {
 }
 
 func TestPublicLogoutWithoutAdminClearsOrdinarySession(t *testing.T) {
-	t.Chdir("../../cmd")
-	cfg := &config.Config{SessionSecret: "test-secret"}
-	var db *gorm.DB
+	f := newAdminFixture(t)
 	r := gin.New()
-	h := NewHandler(cfg, NewPageHandler(cfg), NewRestaurantHandler(nil), NewReviewHandler(nil), NewAuthHandler(&stubAuthService{}, db))
+	h := NewHandler(f.cfg, NewPageHandler(f.cfg), NewRestaurantHandler(nil), NewReviewHandler(nil), NewAuthHandler(&stubAuthService{}, f.db))
 	h.SetupRouter(r)
-	r.GET("/ordinary-login-test", func(c *gin.Context) {
-		s := sessions.Default(c)
-		s.Set("userName", "테스터")
-		s.Set("kakaoUserID", "123")
-		s.Set("loginTime", time.Now().Unix())
-		if err := s.Save(); err != nil {
-			t.Fatal(err)
-		}
-		c.Status(204)
-	})
-	r.GET("/ordinary-user-test", func(c *gin.Context) {
-		if _, _, valid := getValidUser(sessions.Default(c)); !valid {
-			c.Status(401)
-			return
-		}
-		c.Status(200)
-	})
-	f := &adminFixture{router: r}
-	f.request("GET", "/ordinary-login-test", "", "")
-	if w := f.request("GET", "/ordinary-user-test", "", ""); w.Code != 200 {
+	f.router = r
+	if w := loginKakaoVisitor(t, f); w.Code != 302 {
 		t.Fatal("ordinary login failed")
 	}
-	if w := f.request("GET", "/logout", "", ""); w.Code != 302 {
+	copied := append([]*http.Cookie(nil), f.cookies...)
+	if w := f.request("GET", "/", "", ""); !strings.Contains(w.Body.String(), `data-logged-in="true"`) {
+		t.Fatal("no user on home")
+	}
+	if w := f.request("POST", "/logout", "", f.cfg.AppDomain); w.Code != 302 {
 		t.Fatalf("ordinary logout=%d", w.Code)
 	}
-	if w := f.request("GET", "/ordinary-user-test", "", ""); w.Code != 401 {
+	f.cookies = copied
+	if w := f.request("GET", "/", "", ""); !strings.Contains(w.Body.String(), `data-logged-in="false"`) {
 		t.Fatal("ordinary session survived logout")
+	}
+}
+
+func TestKakaoAccountSwitchRevokesOwnerSession(t *testing.T) {
+	f := newAdminFixture(t)
+	f.login(t)
+	copied := append([]*http.Cookie(nil), f.cookies...)
+	if w := loginKakaoVisitor(t, f); w.Code != 302 {
+		t.Fatalf("login=%d", w.Code)
+	}
+	if state := refreshVisitorCSRF(t, f); state["owner"] != false || state["logged_in"] != true {
+		t.Fatal("wrong role after account switch")
+	}
+	f.cookies = copied
+	if w := f.request("GET", "/api/admin/users", "", ""); w.Code != 401 {
+		t.Fatal("owner token survived account switch")
 	}
 }

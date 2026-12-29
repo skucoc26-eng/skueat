@@ -15,14 +15,14 @@ func TestUserLoginPreservesIdentityRoleAndRotatesSession(t *testing.T) {
 	db := managementDB(t)
 	s := NewManagementService(db)
 	now := time.Now().UTC().Truncate(time.Second)
-	first, err := s.LoginUser(123, "처음", strings.Repeat("a", 64), "", now)
+	first, err := s.LoginUser(123, "처음", strings.Repeat("a", 64), now)
 	if err != nil || first.Role != "user" {
 		t.Fatalf("first login: %+v %v", first, err)
 	}
 	if err := s.SetUserRole(first.ID, "operator", "admin"); err != nil {
 		t.Fatal(err)
 	}
-	next, err := s.LoginUser(123, "새 닉네임", strings.Repeat("b", 64), strings.Repeat("a", 64), now.Add(time.Hour))
+	next, err := s.LoginUser(123, "새 닉네임", strings.Repeat("b", 64), now.Add(time.Hour), strings.Repeat("a", 64))
 	if err != nil || next.ID != first.ID || next.Role != "operator" || !next.CreatedAt.Equal(first.CreatedAt) || !next.LastLoginAt.Equal(now.Add(time.Hour)) {
 		t.Fatalf("repeat login changed identity/role: %+v %v", next, err)
 	}
@@ -44,7 +44,7 @@ func TestUserLoginPreservesIdentityRoleAndRotatesSession(t *testing.T) {
 			t.Fatalf("invalid role %q=%v", role, err)
 		}
 	}
-	if _, err := s.LoginUser(0, "bad", strings.Repeat("c", 64), "", now); !errors.Is(err, ErrManagementInput) {
+	if _, err := s.LoginUser(0, "bad", strings.Repeat("c", 64), now); !errors.Is(err, ErrManagementInput) {
 		t.Fatal("invalid identity accepted")
 	}
 }
@@ -53,7 +53,7 @@ func TestUsersListSearchPaginationAndReviewCounts(t *testing.T) {
 	db := managementDB(t)
 	s := NewManagementService(db)
 	now := time.Now()
-	u, err := s.LoginUser(456, "목록 회원", strings.Repeat("a", 64), "", now)
+	u, err := s.LoginUser(456, "목록 회원", strings.Repeat("a", 64), now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestUsersListSearchPaginationAndReviewCounts(t *testing.T) {
 func TestRoleAuditAndSessionRevocationAreAtomic(t *testing.T) {
 	db := managementDB(t)
 	s := NewManagementService(db)
-	u, err := s.LoginUser(123, "회원", strings.Repeat("a", 64), "", time.Now())
+	u, err := s.LoginUser(123, "회원", strings.Repeat("a", 64), time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

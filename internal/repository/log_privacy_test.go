@@ -11,13 +11,14 @@ import (
 func TestDatabaseErrorsDoNotLogSensitiveParameters(t *testing.T) {
 	const marker = "private-session-token-must-not-appear"
 	if os.Getenv("TEST_USER_DB_LOG_PRIVACY") == "1" {
-		db, err := InitDB(filepath.Join(t.TempDir(), "privacy.db"))
+		t.Chdir("../../cmd")
+		db, err := InitDB(filepath.Join(t.TempDir(), "privacy.db"), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		sqlDB, _ := db.DB()
 		defer sqlDB.Close()
-		var rows []map[string]interface{}
+		var rows []map[string]any
 		if err := db.Table("missing_private_table").Where("token = ?", marker).Find(&rows).Error; err == nil {
 			t.Fatal("test query unexpectedly succeeded")
 		}

@@ -4,7 +4,7 @@ import "time"
 
 type User struct {
 	ID          uint   `gorm:"primaryKey"`
-	KakaoUserID int64  `json:"-" gorm:"not null;uniqueIndex"`
+	KakaoUserID int64  `json:"-" gorm:"default:null;uniqueIndex"`
 	Nickname    string `gorm:"not null"`
 	Role        string `gorm:"not null;default:user"`
 	CreatedAt   time.Time

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"encoding/hex"
 	"strings"
 	"time"
@@ -12,7 +13,7 @@ import (
 	"restaurant-api/internal/model"
 )
 
-func (s *ManagementService) LoginUser(kakaoID int64, nickname, token, oldToken string, now time.Time) (model.User, error) {
+func (s *ManagementService) LoginUser(kakaoID int64, nickname, token string, now time.Time, oldTokens ...string) (model.User, error) {
 	user := model.User{}
 	nickname = strings.TrimSpace(nickname)
 	if nickname == "" {
@@ -29,12 +30,38 @@ func (s *ManagementService) LoginUser(kakaoID int64, nickname, token, oldToken s
 		if err := tx.Where("kakao_user_id = ?", kakaoID).First(&user).Error; err != nil {
 			return err
 		}
-		if err := tx.Where("expires_at <= ? OR (token = ? AND user_id <> 0)", now.UTC(), oldToken).Delete(&model.AdminSession{}).Error; err != nil {
-			return err
-		}
-		return tx.Create(&model.AdminSession{Token: token, UserID: user.ID, ExpiresAt: now.Add(time.Duration(config.SessionDuration) * time.Second).UTC()}).Error
+		return replaceMemberSession(tx, user.ID, token, now.UTC(), oldTokens)
 	})
 	return user, err
+}
+
+func replaceMemberSession(tx *gorm.DB, id uint, token string, now time.Time, oldTokens []string) error {
+	if err := tx.Where("expires_at <= ? OR token IN ?", now, oldTokens).Delete(&model.AdminSession{}).Error; err != nil {
+		return err
+	}
+	return tx.Create(&model.AdminSession{Token: token, UserID: id, ExpiresAt: now.Add(time.Duration(config.SessionDuration) * time.Second)}).Error
+}
+
+func (s *ManagementService) SessionUser(ctx context.Context, token string) model.User {
+	var user model.User
+	if token == "" {
+		return user
+	}
+	err := s.db.WithContext(ctx).Model(&model.User{}).
+		Joins("JOIN admin_sessions ON admin_sessions.user_id = users.id").
+		Where("admin_sessions.token = ? AND admin_sessions.expires_at > ?", token, time.Now().UTC()).
+		Scan(&user).Error
+	if err != nil {
+		return model.User{}
+	}
+	return user
+}
+
+func (s *ManagementService) RevokeSessions(ctx context.Context, tokens []string) error {
+	if len(tokens) == 0 {
+		return nil
+	}
+	return s.db.WithContext(ctx).Where("token IN ?", tokens).Delete(&model.AdminSession{}).Error
 }
 
 type ManagedUser struct {
@@ -43,6 +70,7 @@ type ManagedUser struct {
 	Role         string    `json:"role"`
 	FirstLoginAt time.Time `json:"first_login_at"`
 	LastLoginAt  time.Time `json:"last_login_at"`
+	LoginMethod  string    `json:"login_method"`
 	ReviewCount  int64     `json:"review_count"`
 }
 
@@ -60,8 +88,8 @@ func (s *ManagementService) Users(search string, page int) ([]ManagedUser, int64
 		return nil, 0, err
 	}
 	rows := []ManagedUser{}
-	err := q.Select("users.id, users.nickname, users.role, users.created_at AS first_login_at, users.last_login_at, COUNT(ratings.id) AS review_count").
-		Joins("LEFT JOIN ratings ON ratings.kakao_user_id = users.kakao_user_id AND ratings.deleted_at IS NULL").
+	err := q.Select("users.id, users.nickname, users.role, users.created_at AS first_login_at, users.last_login_at, CASE WHEN users.kakao_user_id IS NULL THEN 'email' ELSE 'kakao' END AS login_method, COUNT(ratings.id) AS review_count").
+		Joins("LEFT JOIN ratings ON (ratings.kakao_user_id = users.kakao_user_id OR ratings.member_id = users.id) AND ratings.deleted_at IS NULL").
 		Group("users.id").Order("users.id DESC").Offset((page - 1) * 50).Limit(50).Scan(&rows).Error
 	return rows, total, err
 }

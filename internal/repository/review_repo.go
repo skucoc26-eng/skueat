@@ -13,9 +13,8 @@ var ErrRatingConflict = errors.New("이미 등록된 사용자 평점입니다")
 
 // ReviewRepository 리뷰 및 별점 데이터 접근 인터페이스
 type ReviewRepository interface {
-	FindByRestaurantID(restaurantID uint) ([]model.Rating, error)
+	FindByRestaurantID(restaurantID, before uint, limit int) ([]model.Rating, error)
 	CreateWithTx(tx *gorm.DB, rating *model.Rating) error
-	ExistsByRestaurantAndKakaoUserIDWithTx(tx *gorm.DB, restaurantID uint, userID int64) (bool, error)
 }
 
 type reviewRepository struct {
@@ -27,18 +26,16 @@ func NewReviewRepository(db *gorm.DB) ReviewRepository {
 	return &reviewRepository{db: db}
 }
 
-func (r *reviewRepository) FindByRestaurantID(restaurantID uint) ([]model.Rating, error) {
+func (r *reviewRepository) FindByRestaurantID(restaurantID, before uint, limit int) ([]model.Rating, error) {
 	var reviews []model.Rating
-	if err := r.db.Where("restaurant_id = ? AND hidden = ?", restaurantID, false).Order("id desc").Find(&reviews).Error; err != nil {
+	query := r.db.Where("restaurant_id = ? AND hidden = ?", restaurantID, false)
+	if before != 0 {
+		query = query.Where("id < ?", before)
+	}
+	if err := query.Order("id desc").Limit(limit).Find(&reviews).Error; err != nil {
 		return nil, err
 	}
 	return reviews, nil
-}
-
-func (r *reviewRepository) ExistsByRestaurantAndKakaoUserIDWithTx(tx *gorm.DB, restaurantID uint, userID int64) (bool, error) {
-	var count int64
-	err := tx.Model(&model.Rating{}).Where("restaurant_id = ? AND kakao_user_id = ?", restaurantID, userID).Count(&count).Error
-	return count > 0, err
 }
 
 func (r *reviewRepository) CreateWithTx(tx *gorm.DB, rating *model.Rating) error {
@@ -46,8 +43,12 @@ func (r *reviewRepository) CreateWithTx(tx *gorm.DB, rating *model.Rating) error
 	if tx != nil {
 		db = tx
 	}
+	identity := "kakao_user_id"
+	if rating.MemberID != nil {
+		identity = "member_id"
+	}
 	result := db.Clauses(clause.OnConflict{
-		Columns:   []clause.Column{{Name: "restaurant_id"}, {Name: "kakao_user_id"}},
+		Columns:   []clause.Column{{Name: "restaurant_id"}, {Name: identity}},
 		DoNothing: true,
 	}).Create(rating)
 	if result.Error != nil {

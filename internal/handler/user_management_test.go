@@ -24,10 +24,10 @@ func loginKakaoVisitor(t *testing.T, f *adminFixture) *httptest.ResponseRecorder
 	return f.request("GET", "/auth/kakao/callback?code=test&state="+url.QueryEscape(location.Query().Get("state")), "", "")
 }
 
-func refreshVisitorCSRF(t *testing.T, f *adminFixture) map[string]interface{} {
+func refreshVisitorCSRF(t *testing.T, f *adminFixture) map[string]any {
 	t.Helper()
 	w := f.request("GET", "/api/admin/session", "", "")
-	var data map[string]interface{}
+	var data map[string]any
 	if err := json.Unmarshal(w.Body.Bytes(), &data); err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestUserManagementAuthorizationAndImmediateRevocation(t *testing.T) {
 		t.Fatal("operator audit actor missing")
 	}
 	w := owner.request("GET", "/api/admin/users?search="+url.QueryEscape(user.Nickname), "", "")
-	if w.Code != 200 || strings.Contains(w.Body.String(), "kakao") || strings.Contains(w.Body.String(), "token") {
+	if w.Code != 200 || strings.Contains(w.Body.String(), `"kakao_user_id"`) || strings.Contains(w.Body.String(), "token") {
 		t.Fatalf("private fields in user list: %s", w.Body.String())
 	}
 	if w := member.request("POST", "/api/events", `{"type":"invalid-admin-check"}`, "http://example.test"); w.Code != 204 {

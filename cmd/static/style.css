@@ -139,7 +139,10 @@ body.dark-mode .logo {
     color: var(--text-main);
 }
 
-.logout-link { 
+.logout-link {
+    border: 0;
+    background: transparent;
+    padding: 0;
     font-size: 11px; 
     color: var(--text-sub); 
     text-decoration: underline; 
@@ -369,8 +372,21 @@ body.dark-mode .logo {
 .res-card-header { 
     display: flex; 
     justify-content: space-between; 
+    gap: 6px;
     align-items: center; 
     margin-bottom: 6px; 
+}
+
+.res-food-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.res-food-tag:not(:first-child) {
+    color: var(--text-sub);
+    background: var(--bg);
+    font-weight: 600;
 }
 
 .res-food-tag { 
@@ -383,6 +399,8 @@ body.dark-mode .logo {
 }
 
 .res-distance { 
+    flex-shrink: 0;
+    white-space: nowrap;
     font-size: 11px; 
     color: var(--accent); 
     font-weight: 700;
@@ -495,6 +513,16 @@ body.dark-mode .logo {
     overflow-y: auto;
     margin-bottom: 10px;
     scrollbar-width: thin;
+}
+
+.review-more {
+    width: 100%;
+    padding: 8px;
+    border: 0;
+    border-radius: 8px;
+    color: var(--primary);
+    background: var(--primary-light);
+    cursor: pointer;
 }
 
 .review-item {
@@ -625,6 +653,11 @@ body.dark-mode .logo {
 }
 
 .star-picker-star {
+    border: 0;
+    padding: 0;
+    min-width: 24px;
+    min-height: 24px;
+    background: transparent;
     font-size: 17px; 
     color: #d1d6db; 
     cursor: pointer; 
@@ -745,6 +778,8 @@ body.dark-mode .logo {
 .custom-overlay-pin.snack { background: linear-gradient(135deg, #fc5c65, #eb3b5a); }
 .custom-overlay-pin.meat { background: linear-gradient(135deg, #b33939, #801414); }
 .custom-overlay-pin.noodle { background: linear-gradient(135deg, #fa8231, #e67e22); }
+.custom-overlay-pin.fast-food { background: linear-gradient(135deg, #e58e26, #ce4a10); }
+.custom-overlay-pin.seafood { background: linear-gradient(135deg, #008b99, #075985); }
 .custom-overlay-pin.cafe { background: linear-gradient(135deg, #8B5A2B, #A0522D); }
 .custom-overlay-pin.pub { background: linear-gradient(135deg, #2f3640, #1e272e); }
 .custom-overlay-pin.asian { background: linear-gradient(135deg, #20bf6b, #0fb9b1); }

@@ -15,7 +15,11 @@ cmd/logs/*
 !cmd/logs/.gitkeep
 
 # SQLite Local DB
-cmd/restaurants.db
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
 *.db-journal
 *.db-wal
 *.db-shm
@@ -26,3 +30,6 @@ Thumbs.db
 
 # Local credentials
 .env
+.env.*
+!.env.example
+!.env.template

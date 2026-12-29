@@ -1,0 +1,18 @@
+.account-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); gap: 18px; max-width: 940px; align-items: start; }
+.account-layout form { display: grid; gap: 10px; }
+.account-layout button { justify-self: start; }
+.account-layout p { margin: 0; }
+.account-layout .panel > p { margin-top: 12px; }
+.account-layout a { color: #15604d; }
+.account-layout input { width: 100%; }
+.account-layout [aria-invalid="true"] { border-color: #b42318; }
+.field-error { color: #b42318; font-size: .875rem; }
+.field-error:empty, .form-status:empty, .strength:empty, #code-status:empty { display: none; }
+.strength { font-weight: 650; }
+.strength[data-level="weak"] { color: #b42318; }
+.strength[data-level="normal"] { color: #684907; }
+.strength[data-level="strong"] { color: #15604d; }
+#signup-heading { scroll-margin-top: 12px; }
+@media (max-width: 640px) {
+    .account-layout { grid-template-columns: 1fr; }
+}

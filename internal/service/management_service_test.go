@@ -41,7 +41,7 @@ func TestModerationPreservesReviewAndRecalculatesPublicScore(t *testing.T) {
 	if err := s.Moderate(a.ID, true, "스팸", "admin"); err != nil {
 		t.Fatal(err)
 	}
-	public, err := repository.NewReviewRepository(db).FindByRestaurantID(r.ID)
+	public, err := repository.NewReviewRepository(db).FindByRestaurantID(r.ID, 0, 10)
 	if err != nil || len(public) != 1 || public[0].Score != 5 {
 		t.Fatalf("public=%+v err=%v", public, err)
 	}
@@ -165,7 +165,8 @@ func TestUsageRateLimit(t *testing.T) {
 }
 
 func TestConcurrentUsageWrites(t *testing.T) {
-	db, err := repository.InitDB(filepath.Join(t.TempDir(), "concurrent.db"))
+	t.Chdir("../../cmd")
+	db, err := repository.InitDB(filepath.Join(t.TempDir(), "concurrent.db"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

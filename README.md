@@ -75,24 +75,32 @@ docker run --rm -p 8080:8080 --env-file cmd/.env -e DATABASE_PATH=/app/data/rest
 <details>
 <summary>이메일 회원가입과 로그인 설정 및 테스트</summary>
 
-메인 화면의 **이메일 로그인** 또는 `/account`에서 시작합니다. `RESEND_API_KEY`와 `ACCOUNT_EMAIL_FROM`이 모두 설정돼야 신규 가입 인증 메일을 발송할 수 있습니다. 발송 설정이 없어도 카카오 로그인과 기존 이메일 계정 로그인은 가능합니다. 같은 사람이 카카오와 이메일로 각각 가입하면 별도 계정으로 관리합니다.
+메인 화면의 **이메일 로그인** 또는 `/account`에서 시작합니다. 신규 가입 인증 메일은 스쿠잇 발신 계정의 Gmail API로 보냅니다. 가입자는 Google 계정이 필요 없습니다. 발송 설정이 없어도 카카오 로그인과 기존 이메일 계정 로그인은 가능합니다. 같은 사람이 카카오와 이메일로 각각 가입하면 별도 계정으로 관리합니다.
 
 - 이름, 이메일, 비밀번호, 생년월일은 필수이며 학과와 학번은 선택입니다. 이름은 앞뒤 공백을 제거한 뒤 1~15자입니다.
 - 비밀번호는 8자 이상, 72바이트 이내입니다. 영문 대문자와 소문자를 모두 사용하기, 숫자 포함하기, 특수문자(`!@#$%^&*`) 포함하기 중 두 조건 이상을 충족해야 합니다.
 - 이메일은 앞뒤 공백을 없애고 소문자로 바꿔 중복을 확인합니다. 8자리 코드는 10분간 유효하며 5회 틀리면 새 코드가 필요합니다. 60초 뒤 재발송할 수 있고 가장 최근에 발송된 코드만 유효합니다.
 
-### 내 메일함으로 테스트하기
+### Gmail API 발신 계정 설정
 
-1. [Resend API Keys](https://resend.com/api-keys)에서 발송 권한이 있는 키를 만들고 아래 두 항목을 `cmd/.env`에 추가합니다.
-2. 서버를 재시작하고 **Resend 계정에 등록한 본인 이메일**로 인증 코드를 요청합니다. [테스트 발신 주소 제한](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain)
-3. 받은 코드를 입력해 가입한 뒤 이메일과 비밀번호로 로그인합니다.
+1. [Google Cloud에서 Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com)를 사용 설정합니다. Google Auth Platform에서 앱 이름과 지원 이메일을 등록하고 [발송 권한](https://developers.google.com/workspace/gmail/api/auth/scopes) `https://www.googleapis.com/auth/gmail.send`만 추가합니다. 외부 앱 테스트 중에는 메일을 보낼 계정을 테스트 사용자로 등록합니다.
+2. [클라이언트](https://console.cloud.google.com/auth/clients)에서 **웹 애플리케이션**을 만들고 승인된 리디렉션 URI에 `https://developers.google.com/oauthplayground`를 등록합니다. 사이트 주소와 카카오 콜백 주소는 그대로 둡니다.
+3. [Google OAuth 2.0 Playground](https://developers.google.com/oauthplayground/) 설정에서 **Use your own OAuth credentials**를 선택하고 위 클라이언트 ID와 보안 비밀번호를 입력합니다. **Offline**과 **Consent Screen**을 선택합니다.
+4. Step 1에 위 권한 주소를 입력하고 **Authorize APIs**에서 발신 계정으로 동의합니다. Step 2에서 **Exchange authorization code for tokens**를 누르고 **Refresh token**을 보관합니다. 액세스 토큰은 서버가 자동으로 갱신합니다.
+5. 아래 네 값을 로컬에서는 `cmd/.env`에, 운영에서는 `skueat` 앱의 Fly.io Secrets에 각각 설정합니다. 발신 주소에는 동의한 Gmail 주소만 입력합니다. 비밀값을 소스 코드, 채팅, 로그에 남기지 마세요.
 
 ```dotenv
-RESEND_API_KEY=your_resend_api_key
-ACCOUNT_EMAIL_FROM=onboarding@resend.dev
+GMAIL_SENDER=your-sender@gmail.com
+GMAIL_CLIENT_ID=your-client-id.apps.googleusercontent.com
+GMAIL_CLIENT_SECRET=your-client-secret
+GMAIL_REFRESH_TOKEN=your-refresh-token
 ```
 
-다른 주소로 인증 메일을 발송하려면 [Resend에서 발신 도메인을 인증](https://resend.com/docs/dashboard/domains/introduction)하고 해당 도메인의 발신 주소를 사용합니다. 운영에 적용할 때는 두 값을 Fly.io Secrets에 등록합니다.
+외부 앱이 **Testing** 상태이면 이 권한으로 발급한 [갱신 토큰은 7일 후 만료됩니다](https://developers.google.com/identity/protocols/oauth2#expiration). 상시 운영 시 Google의 게시 및 검증 요건을 확인하고 운영 상태에서 다시 동의해 발급받은 토큰을 설정하세요.
+
+### 내 메일함으로 테스트하기
+
+서버를 재시작하고 `/account#signup-heading`에서 본인이 확인할 수 있는 미가입 주소로 인증 코드를 요청합니다. 받은 8자리 코드로 가입한 뒤 이메일과 비밀번호로 로그인합니다. 인증 코드 요청에서 503이 나오면 설정 누락 여부를, 502가 나오면 Gmail API 활성화, 발신 계정의 동의와 갱신 토큰 유효 여부를 먼저 확인합니다.
 
 </details>
 

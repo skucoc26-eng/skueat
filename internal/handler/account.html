@@ -4,51 +4,79 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>로그인·회원가입 | 스쿠잇</title>
-<link rel="stylesheet" href="/static/admin.css">
+<link rel="icon" href="/static/logo.svg">
 <link rel="stylesheet" href="/static/account.css">
 <script src="/static/account.js" defer></script>
 </head>
 <body>
-<header><a href="/">스쿠잇</a></header>
-<main class="account-layout">
-<section class="panel" aria-labelledby="login-heading">
-<h1 id="login-heading">로그인</h1>
-<form id="email-login" method="post" novalidate>
-<label>이메일<input type="email" name="email" maxlength="254" autocomplete="username" required aria-describedby="login-email-error"></label>
-<p class="field-error" id="login-email-error" data-error="email"></p>
-<label>비밀번호<input type="password" name="password" autocomplete="current-password" required aria-describedby="login-password-error"></label>
-<p class="field-error" id="login-password-error" data-error="password"></p>
-<button type="submit">이메일 로그인</button>
-<p class="form-status" role="status"></p>
-</form>
-<p><a href="/login/kakao">카카오로 로그인</a></p>
-<p><a href="#signup-heading">이메일로 회원가입</a></p>
-</section>
-<section class="panel" aria-labelledby="signup-heading">
-<h2 id="signup-heading">이메일 회원가입</h2>
-<form id="email-signup" method="post" novalidate>
-<label>이름<input name="name" autocomplete="name" required aria-describedby="signup-name-error"></label>
-<p class="field-error" id="signup-name-error" data-error="name"></p>
-<label>이메일<input type="email" name="email" maxlength="254" autocomplete="email" required aria-describedby="signup-email-error"></label>
-<p class="field-error" id="signup-email-error" data-error="email"></p>
-<button id="send-code" type="button">인증 코드 받기</button>
-<p id="code-status" class="note" role="status"></p>
-<label>이메일 인증 코드<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required aria-describedby="code-status signup-code-error"></label>
-<p class="field-error" id="signup-code-error" data-error="code"></p>
-<label>비밀번호<input type="password" name="password" autocomplete="new-password" required aria-describedby="password-rule password-strength signup-password-error"></label>
-<p class="note" id="password-rule">8자 이상. 영문 대소문자, 숫자, 특수문자 (! @ # $ % ^ &amp; *) 중 2가지 이상을 포함하세요.</p>
-<p id="password-strength" class="strength" aria-live="polite"></p>
-<p class="field-error" id="signup-password-error" data-error="password"></p>
-<label>생년월일<input type="date" name="birth_date" required aria-describedby="signup-birth-error"></label>
-<p class="field-error" id="signup-birth-error" data-error="birth_date"></p>
-<label>학과 (선택)<input name="department" aria-describedby="signup-department-error"></label>
-<p class="field-error" id="signup-department-error" data-error="department"></p>
-<label>학번 (선택)<input name="student_number" aria-describedby="signup-student-error"></label>
-<p class="field-error" id="signup-student-error" data-error="student_number"></p>
-<button type="submit">가입하기</button>
-<p class="form-status" role="status"></p>
-</form>
-</section>
+<main>
+    <a class="brand" href="/"><img src="/static/logo.svg" width="24" height="24" alt="">skueat</a>
+
+    <section class="login-card" id="login-heading" aria-labelledby="login-title" tabindex="-1">
+        <header>
+            <h1 id="login-title">다시 만나 반가워요</h1>
+            <p>스쿠잇 계정으로 로그인하세요.</p>
+        </header>
+        <form id="email-login" method="post" novalidate>
+            <div class="fields">
+                <input type="email" name="email" aria-label="이메일" placeholder="name@example.com" maxlength="254" autocomplete="username" required aria-describedby="login-email-error">
+                <p class="field-error" id="login-email-error" data-error="email"></p>
+                <input type="password" name="password" aria-label="비밀번호" placeholder="비밀번호를 입력하세요" autocomplete="current-password" required aria-describedby="login-password-error">
+                <p class="field-error" id="login-password-error" data-error="password"></p>
+            </div>
+            <button type="submit">로그인</button>
+            <p class="form-status" role="status"></p>
+        </form>
+        <div class="separator">또는</div>
+        <a class="kakao" href="/login/kakao">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="currentColor" d="M12 2C5.9 2 1 5.8 1 10.5c0 3 2 5.6 5.1 7.1L5 21.5c-.1.4.3.6.6.4l4.7-3.1 1.7.2c6.1 0 11-3.8 11-8.5S18.1 2 12 2Z"/>
+            </svg>
+            카카오로 로그인
+        </a>
+        <p>아직 계정이 없으신가요? <a href="#signup-heading">회원가입</a></p>
+    </section>
+
+    <section class="login-card" id="signup-heading" aria-labelledby="signup-title" tabindex="-1">
+        <header>
+            <h1 id="signup-title">이메일 회원가입</h1>
+            <p>이메일을 인증하고 스쿠잇 계정을 만드세요.</p>
+        </header>
+        <form id="email-signup" method="post" novalidate>
+            <div class="fields">
+                <input name="name" aria-label="이름" placeholder="이름" autocomplete="name" required aria-describedby="signup-name-error">
+                <p class="field-error" id="signup-name-error" data-error="name"></p>
+                <input type="email" name="email" aria-label="이메일" placeholder="이메일 주소" maxlength="254" autocomplete="email" required aria-describedby="signup-email-error">
+                <p class="field-error" id="signup-email-error" data-error="email"></p>
+                <div class="row">
+                    <input name="code" aria-label="이메일 인증 코드" placeholder="인증 코드 8자리" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required aria-describedby="code-status signup-code-error">
+                    <button id="send-code" type="button">인증 코드 받기</button>
+                </div>
+                <p id="code-status" role="status"></p>
+                <p class="field-error" id="signup-code-error" data-error="code"></p>
+                <input type="password" name="password" aria-label="비밀번호" placeholder="비밀번호" autocomplete="new-password" required aria-describedby="password-rule password-strength signup-password-error">
+                <p id="password-rule">8자 이상으로 영문 대소문자, 숫자, 특수문자(!@#$%^&amp;*) 중 두 가지 이상을 사용하세요.</p>
+                <p id="password-strength" aria-live="polite"></p>
+                <p class="field-error" id="signup-password-error" data-error="password"></p>
+            </div>
+            <div class="fields">
+                <label for="birth-date">생년월일</label>
+                <input id="birth-date" type="date" name="birth_date" autocomplete="bday" required aria-describedby="signup-birth-error">
+                <p class="field-error" id="signup-birth-error" data-error="birth_date"></p>
+                <div class="row">
+                    <input name="department" aria-label="학과 (선택)" placeholder="학과 (선택)" aria-describedby="signup-department-error">
+                    <input name="student_number" aria-label="학번 (선택)" placeholder="학번 (선택)" aria-describedby="signup-student-error">
+                </div>
+                <p class="field-error" id="signup-department-error" data-error="department"></p>
+                <p class="field-error" id="signup-student-error" data-error="student_number"></p>
+            </div>
+            <button type="submit">가입하기</button>
+            <p class="form-status" role="status"></p>
+        </form>
+        <p>이미 계정이 있으신가요? <a href="#login-heading">로그인</a></p>
+    </section>
+
+    <a class="back" href="/">맛집 지도로 돌아가기</a>
 </main>
 </body>
 </html>

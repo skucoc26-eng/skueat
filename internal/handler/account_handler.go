@@ -31,7 +31,7 @@ type AccountHandler struct {
 func NewAccountHandler(cfg *config.Config, svc *service.AccountService) *AccountHandler {
 	return &AccountHandler{
 		cfg: cfg, svc: svc,
-		send:     resendCodeSender("https://api.resend.com/emails", cfg.ResendAPIKey, cfg.AccountEmailFrom),
+		send:     gmailCodeSender(cfg, "https://oauth2.googleapis.com/token", "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"),
 		requests: make(map[string]loginFailures),
 	}
 }

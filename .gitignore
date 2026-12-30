@@ -29,6 +29,7 @@ cmd/logs/*
 Thumbs.db
 
 # Local credentials
+client_secret*.json
 .env
 .env.*
 !.env.example

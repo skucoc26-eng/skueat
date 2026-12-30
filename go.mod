@@ -6,6 +6,7 @@ require (
 	github.com/gin-contrib/sessions v1.0.4
 	github.com/gin-gonic/gin v1.13.0
 	github.com/joho/godotenv v1.5.1
+	golang.org/x/oauth2 v0.37.0
 	gorm.io/gorm v1.31.1
 )
 

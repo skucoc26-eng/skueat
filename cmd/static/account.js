@@ -93,11 +93,12 @@ async function postAccount(endpoint, values) {
 async function submitAccount(form, button, endpoint, values, success) {
     if (button.disabled) return;
     const status = form.querySelector('.form-status');
+    status.classList.remove('success');
     status.textContent = '';
     button.disabled = true;
     try {
         const result = await postAccount(endpoint, values);
-        if (result.ok) success(status);
+        if (result.ok) success();
         else {
             showErrors(form, result.fields || {});
             status.textContent = result.error;
@@ -183,7 +184,7 @@ function mountAccount() {
     password.addEventListener('input', () => {
         const { level } = strength(password.value);
         indicator.dataset.level = level;
-        indicator.textContent = password.value ? '비밀번호 강도: ' + level : '';
+        indicator.textContent = password.value ? '비밀번호 강도: ' + { weak: '약함', normal: '보통', strong: '강함' }[level] : '';
     });
     mountEmailVerification(signup);
     signup.addEventListener('submit', event => {
@@ -192,11 +193,16 @@ function mountAccount() {
         const errors = signupErrors(values);
         showErrors(signup, errors);
         if (Object.keys(errors).length) return;
-        submitAccount(signup, signup.querySelector('button[type="submit"]'), 'register', values, status => {
+        submitAccount(signup, signup.querySelector('button[type="submit"]'), 'register', values, () => {
             signup.reset();
             indicator.textContent = '';
-            status.textContent = '가입했습니다. 이메일과 비밀번호로 로그인해 주세요.';
+            login.reset();
+            showErrors(login, {});
             login.elements.namedItem('email').value = values.email.trim();
+            window.location.replace('#login-heading');
+            const status = login.querySelector('.form-status');
+            status.classList.add('success');
+            status.textContent = '가입이 완료됐어요. 비밀번호를 입력해 로그인하세요.';
             login.elements.namedItem('password').focus();
         });
     });

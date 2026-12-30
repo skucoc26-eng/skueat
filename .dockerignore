@@ -8,3 +8,4 @@
 **/*.test.cjs
 **/*.exe
 **/*credentials*.json
+**/client_secret*.json

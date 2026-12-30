@@ -3,10 +3,14 @@ package handler
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
+	"mime"
 	"net/http"
 	"net/http/httptest"
+	"net/mail"
 	"net/url"
 	"path/filepath"
 	"regexp"
@@ -214,36 +218,64 @@ func TestSignupWaitsForDelivery(t *testing.T) {
 	f.postAccount(t, "register", req, 201)
 }
 
-func TestResendSignupThroughMailAPI(t *testing.T) {
+func TestGmailSignupThroughMailAPI(t *testing.T) {
 	f, h := newAccountFixture(t)
 	now := time.Now().UTC()
 	h.svc.Now = func() time.Time { return now }
-	const from = "no-reply@example.test"
+	const from = "sender@example.test"
 	const address = "student@example.test"
 	inbox := make(chan string, 2)
+	tokens := 0
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var mail struct {
-			From, Subject, Text string
-			To                  []string
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/token" {
+			tokens++
+			if r.Method != "POST" || r.PostFormValue("grant_type") != "refresh_token" ||
+				r.PostFormValue("client_id") != "test-id" || r.PostFormValue("client_secret") != "test-secret" ||
+				r.PostFormValue("refresh_token") != "test-refresh" {
+				t.Error("invalid OAuth refresh request")
+				w.WriteHeader(400)
+				return
+			}
+			fmt.Fprint(w, `{"access_token":"test-access","token_type":"Bearer","expires_in":3600}`)
+			return
 		}
-		if r.Method != http.MethodPost || r.URL.Path != "/emails" || r.Header.Get("Authorization") != "Bearer test-key" ||
-			r.Header.Get("Content-Type") != "application/json" || json.NewDecoder(r.Body).Decode(&mail) != nil ||
-			mail.From != from || len(mail.To) != 1 || mail.To[0] != address || !strings.Contains(mail.Subject, "회원가입") {
-			t.Error("invalid message or provider request")
+		var payload struct{ Raw string }
+		if r.Method != http.MethodPost || r.URL.Path != "/gmail/v1/users/me/messages/send" || r.Header.Get("Authorization") != "Bearer test-access" ||
+			r.Header.Get("Content-Type") != "application/json" || json.NewDecoder(r.Body).Decode(&payload) != nil {
+			t.Error("invalid Gmail request")
 			w.WriteHeader(400)
 			return
 		}
-		code := regexp.MustCompile(`인증 코드: ([0-9]{8})\n`).FindStringSubmatch(mail.Text)
-		if len(code) != 2 || !strings.Contains(mail.Text, "10분") {
+		raw, err := base64.RawURLEncoding.DecodeString(payload.Raw)
+		if err != nil {
+			t.Error(err)
+			w.WriteHeader(400)
+			return
+		}
+		msg, err := mail.ReadMessage(bytes.NewReader(raw))
+		if err != nil || msg.Header.Get("From") != from || msg.Header.Get("To") != address {
+			t.Error("invalid MIME headers")
+			w.WriteHeader(400)
+			return
+		}
+		subject, err := new(mime.WordDecoder).DecodeHeader(msg.Header.Get("Subject"))
+		if err != nil || subject != "[스쿠잇] 회원가입 인증 코드" {
+			t.Error("invalid subject")
+		}
+		body, err := io.ReadAll(msg.Body)
+		code := regexp.MustCompile(`인증 코드: ([0-9]{8})\r\n`).FindSubmatch(body)
+		if err != nil || len(code) != 2 || !bytes.Contains(body, []byte("10분")) {
 			t.Error("verification code or expiration missing from email")
 			w.WriteHeader(400)
 			return
 		}
-		inbox <- code[1]
-		w.WriteHeader(200)
+		inbox <- string(code[1])
+		fmt.Fprint(w, `{"id":"message-id"}`)
 	}))
 	defer provider.Close()
-	h.send = resendCodeSender(provider.URL+"/emails", "test-key", from)
+	cfg := &config.Config{GmailSender: from, GmailClientID: "test-id", GmailClientSecret: "test-secret", GmailRefreshToken: "test-refresh"}
+	h.send = gmailCodeSender(cfg, provider.URL+"/token", provider.URL+"/gmail/v1/users/me/messages/send")
 	req := service.RegistrationInput{Name: "박스쿠", Email: "Student@Example.test", Password: "Abcd1234", BirthDate: "2000-01-01"}
 	f.postAccount(t, "email-code", req, 204)
 	req.Code = <-inbox
@@ -258,6 +290,9 @@ func TestResendSignupThroughMailAPI(t *testing.T) {
 	f.postAccount(t, "email-code", req, 204)
 	f.postAccount(t, "register", req, 400)
 	req.Code = <-inbox
+	if tokens != 1 {
+		t.Fatalf("expected one token refresh for two sends, got %d", tokens)
+	}
 	body, err := json.Marshal(req)
 	if err != nil {
 		t.Fatal(err)
@@ -292,4 +327,36 @@ func TestResendSignupThroughMailAPI(t *testing.T) {
 		}
 	}
 	f.postAccount(t, "login", req, 204)
+}
+
+func TestGmailDeliveryFailure(t *testing.T) {
+	f, h := newAccountFixture(t)
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/token":
+			fmt.Fprint(w, `{"access_token":"test-access","expires_in":3600}`)
+		case "/revoked":
+			w.WriteHeader(400)
+			fmt.Fprint(w, `{"error":"invalid_grant"}`)
+		case "/denied":
+			w.WriteHeader(403)
+		case "/empty":
+			fmt.Fprint(w, `{}`)
+		default:
+			t.Error("unexpected Gmail call")
+			w.WriteHeader(500)
+		}
+	}))
+	defer provider.Close()
+	cfg := &config.Config{GmailSender: "sender@example.test", GmailClientID: "id", GmailClientSecret: "secret", GmailRefreshToken: "refresh"}
+	for i, paths := range [][2]string{{"/revoked", "/unexpected"}, {"/token", "/denied"}, {"/token", "/empty"}} {
+		h.send = gmailCodeSender(cfg, provider.URL+paths[0], provider.URL+paths[1])
+		email := fmt.Sprintf("student%d@example.test", i)
+		f.postAccount(t, "email-code", map[string]string{"email": email}, 502)
+		var challenge model.EmailChallenge
+		if err := f.db.Where("email = ?", email).Take(&challenge).Error; err != nil || !challenge.PendingDelivery {
+			t.Fatal("failed delivery must leave the code inactive")
+		}
+	}
 }

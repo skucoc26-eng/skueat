@@ -25,8 +25,10 @@ type Config struct {
 	AdminUsername     string
 	AdminPasswordHash string
 	AdminTOTPSecret   string
-	ResendAPIKey      string
-	AccountEmailFrom  string
+	GmailSender       string
+	GmailClientID     string
+	GmailClientSecret string
+	GmailRefreshToken string
 }
 
 // LoadConfig .env 파일을 읽어들여 Config 구조체로 반환
@@ -74,8 +76,10 @@ func LoadConfig() *Config {
 		AdminUsername:     os.Getenv("ADMIN_USERNAME"),
 		AdminPasswordHash: os.Getenv("ADMIN_PASSWORD_HASH"),
 		AdminTOTPSecret:   os.Getenv("ADMIN_TOTP_SECRET"),
-		ResendAPIKey:      os.Getenv("RESEND_API_KEY"),
-		AccountEmailFrom:  os.Getenv("ACCOUNT_EMAIL_FROM"),
+		GmailSender:       os.Getenv("GMAIL_SENDER"),
+		GmailClientID:     strings.TrimSpace(os.Getenv("GMAIL_CLIENT_ID")),
+		GmailClientSecret: strings.TrimSpace(os.Getenv("GMAIL_CLIENT_SECRET")),
+		GmailRefreshToken: strings.TrimSpace(os.Getenv("GMAIL_REFRESH_TOKEN")),
 	}
 }
 

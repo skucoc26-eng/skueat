@@ -70,6 +70,7 @@ func (h *Handler) SetupRouter(r *gin.Engine) {
 
 	// 3. 정적 파일 및 템플릿 로드
 	r.Static("/static", "./static")
+	r.StaticFile("/privacy", "./static/privacy.html")
 	r.LoadHTMLGlob("index.html")
 
 	// 4. 라우트 등록

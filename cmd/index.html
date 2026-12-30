@@ -6,7 +6,7 @@
     <title>skueat</title>
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
     
-    <link rel="stylesheet" href="/static/style.css?v=8">
+    <link rel="stylesheet" href="/static/style.css?v=9">
     
     <script type="text/javascript" src="https://dapi.kakao.com/v2/maps/sdk.js?appkey={{.ApiKey}}&libraries=services"></script>
 </head>
@@ -67,7 +67,10 @@
             <div class="sheet-handle" id="sheet-handle">
                 <span></span>
             </div>
-            <div class="list-info" id="list-count" role="status">로딩 중...</div>
+            <div class="list-info">
+                <span id="list-count" role="status">로딩 중...</span>
+                <a href="/privacy">개인정보처리방침</a>
+            </div>
             <div id="res-list"></div>
         </aside>
         

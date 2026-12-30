@@ -328,13 +328,19 @@ body.dark-mode .logo {
     display: none; 
 }
 
-.list-info { 
+.list-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     padding: 12px 18px; 
     font-size: 13px; 
     font-weight: 700;
     color: var(--text-sub); 
     border-bottom: 1px solid var(--border-light); 
 }
+
+#list-count { flex: 1; }
+.list-info a { color: var(--text-main); font-size: 12px; font-weight: 500; }
 
 #res-list { 
     flex: 1; 

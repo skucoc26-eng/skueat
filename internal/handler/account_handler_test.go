@@ -49,6 +49,20 @@ func newAccountFixture(t *testing.T) (*adminFixture, *AccountHandler) {
 	return &adminFixture{router: r, db: db, cfg: cfg, admin: h.Admin}, h.Account
 }
 
+func TestPublicPrivacyPolicy(t *testing.T) {
+	f, _ := newAccountFixture(t)
+	for _, path := range []string{"/", "/account"} {
+		w := f.request(http.MethodGet, path, "", "")
+		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `href="/privacy"`) {
+			t.Errorf("%s missing privacy link (status %d)", path, w.Code)
+		}
+	}
+	w := f.request(http.MethodGet, "/privacy", "", "")
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "스쿠잇 개인정보처리방침") || !strings.Contains(w.Body.String(), "mailto:skucoc26@gmail.com") {
+		t.Errorf("public privacy policy or contact unavailable (status %d)", w.Code)
+	}
+}
+
 func (f *adminFixture) postAccount(t *testing.T, route string, input any, status int) *httptest.ResponseRecorder {
 	t.Helper()
 	body, err := json.Marshal(input)
